@@ -1,0 +1,13 @@
+# The exam requires docker-data/ to contain the database, so keep it in Git
+# (the repository's root .gitignore excludes *.sqlite3 files everywhere else).
+!docker-data/db.sqlite3
+
+# Generated secret key - never commit it
+docker-data/.secret_key
+
+# Local files
+__pycache__/
+*.pyc
+.venv/
+staticfiles/
+.env

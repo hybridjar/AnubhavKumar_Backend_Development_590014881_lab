@@ -1,0 +1,22 @@
+{% extends 'todo/base.html' %}
+{% block title %}Edit Task | Task Tracker{% endblock %}
+{% block content %}
+<section class="panel">
+    <h1>Edit Task</h1>
+
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+    <form method="post" class="task-form">
+        {% csrf_token %}
+
+        <label for="title">Task Title:</label>
+        <input type="text" id="title" name="title" maxlength="200" value="{{ task.title }}" required>
+
+        <button type="submit">Update Task</button>
+    </form>
+
+    <p>
+        <a href="{% url 'task_list' %}">Back to Task List</a>
+    </p>
+</section>
+{% endblock %}

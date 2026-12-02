@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Final Exam – Containerized To-Do App (Docker) — Backend Development Report</title>
+  <link rel="stylesheet" href="../../assets/css/report.css?v=2">
+</head>
+<body>
+
+  <nav class="top-nav">
+    <a class="nav-brand" href="../../index.html">Backend Development</a>
+    <div>
+      <a href="../../index.html">Home</a>
+      <a href="../../index.html#labs">Lab Experiments</a>
+      <a href="https://github.com/UdayBansal0109/BackendDevelopment/tree/main/lab/Final-Exam-Docker-ToDo">View Source on GitHub</a>
+    </div>
+  </nav>
+
+  <header class="report-header">
+    <h1>Final — Containerized To-Do App (Docker)</h1>
+    <p class="meta">
+      <strong>Course:</strong> Backend Development (CSFS3008P)
+    </p>
+    <p class="meta">Django To-Do app in a Docker image with Gunicorn, port mapping and a docker-data volume that keeps tasks after the container is removed.</p>
+  </header>
+
+  <main class="content">
+<hr />
+<h2 id="application-description">Application Description</h2>
+<p><strong>Task Tracker</strong> is my Django To-Do application from <a href="../Experiment-15-Django-ToDo/Report.html">Experiment 15</a>, packaged to run inside a Docker container. Tasks are stored in a SQLite database. The database file sits in a host folder (<code>docker-data/</code>) that is mounted into the container as a volume, so the tasks survive when the container is stopped, removed and created again.</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>How</th>
+<th>URL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Create</strong> a task</td>
+<td>"Add a Task" form</td>
+<td><code>/add/</code></td>
+</tr>
+<tr>
+<td><strong>View</strong> all tasks</td>
+<td>Home page, newest first</td>
+<td><code>/</code></td>
+</tr>
+<tr>
+<td><strong>Update</strong> a task's title</td>
+<td>"Edit" button</td>
+<td><code>/edit/&lt;id&gt;/</code></td>
+</tr>
+<tr>
+<td><strong>Complete</strong> / un-complete a task</td>
+<td>"Mark Complete" / "Mark Incomplete"</td>
+<td><code>POST /toggle/&lt;id&gt;/</code></td>
+</tr>
+<tr>
+<td><strong>Delete</strong> a task</td>
+<td>"Delete" button (asks for confirmation)</td>
+<td><code>POST /delete/&lt;id&gt;/</code></td>
+</tr>
+<tr>
+<td>Admin panel</td>
+<td>Django admin</td>
+<td><code>/admin/</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="what-changed-from-experiment-15">What changed from Experiment 15</h3>
+<table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Added an <strong>Edit</strong> page (<code>edit_task</code> view, URL, template, 4 tests)</td>
+<td>The exam requires create, update, complete <em>and</em> delete</td>
+</tr>
+<tr>
+<td>Database path read from <code>DATA_DIR</code> (<code>/app/data</code> in the container)</td>
+<td>The volume must hold the database</td>
+</tr>
+<tr>
+<td><code>SECRET_KEY</code>, <code>DEBUG</code>, <code>ALLOWED_HOSTS</code> read from environment variables; if no key is given, one is generated once and saved in <code>docker-data/.secret_key</code></td>
+<td>No secret inside the image or the source code</td>
+</tr>
+<tr>
+<td>Served by <strong>Gunicorn</strong> on <code>0.0.0.0:3000</code> instead of <code>runserver</code></td>
+<td><code>runserver</code> is only for development; the app must listen on <code>0.0.0.0</code></td>
+</tr>
+<tr>
+<td><strong>WhiteNoise</strong> serves CSS/JS/images</td>
+<td>Django does not serve static files when <code>DEBUG=False</code></td>
+</tr>
+<tr>
+<td><code>logo.png</code> replaced with <code>logo.svg</code></td>
+<td>The old file was not a logo image</td>
+</tr>
+</tbody>
+</table>
+<h2 id="technologies-used">Technologies Used</h2>
+<table>
+<thead>
+<tr>
+<th>Technology</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Python 3.13 (<code>python:3.13-slim</code> image)</td>
+<td>Runtime</td>
+</tr>
+<tr>
+<td>Django 6.1</td>
+<td>Web framework (models, views, templates, admin)</td>
+</tr>
+<tr>
+<td>SQLite</td>
+<td>Database — one file, <code>db.sqlite3</code>, in <code>docker-data/</code></td>
+</tr>
+<tr>
+<td>Gunicorn 27</td>
+<td>Production WSGI server inside the container</td>
+</tr>
+<tr>
+<td>WhiteNoise 6</td>
+<td>Serves static files</td>
+</tr>
+<tr>
+<td>Docker / Docker Desktop</td>
+<td>Image build and container runtime</td>
+</tr>
+<tr>
+<td>HTML, CSS, JavaScript</td>
+<td>Django templates, styling, delete confirmation</td>
+</tr>
+</tbody>
+</table>
+<h2 id="project-structure">Project Structure</h2>
+<pre><code>Final-Exam-Docker-ToDo/
+├── Dockerfile              # How the image is built
+├── .dockerignore           # Files kept out of the image
+├── .gitignore              # Keeps docker-data/.secret_key out of Git
+├── requirements.txt        # Django, gunicorn, whitenoise (pinned versions)
+├── manage.py
+├── todo_project/           # Django project (settings.py reads DATA_DIR, secret key, debug)
+│   ├── settings.py
+│   ├── urls.py
+│   └── wsgi.py
+├── todo/                   # The To-Do app
+│   ├── models.py           # Task: title, completed, created_at
+│   ├── views.py            # list / add / edit / toggle / delete
+│   ├── urls.py
+│   ├── tests.py            # 19 tests
+│   ├── migrations/
+│   ├── templates/todo/     # base, header, footer, task_list, add_task, edit_task
+│   └── static/todo/        # css, js, images
+├── docker-data/            # PERSISTENT DATA (mounted at /app/data)
+│   └── db.sqlite3          # the SQLite database with the tasks
+└── screenshot/             # Submission evidence (21 screenshots)
+</code></pre>
+<h2 id="dockerfile-explained">Dockerfile Explained</h2>
+<pre><code class="language-dockerfile">FROM python:3.13-slim                     # 1. base image
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /app                              # 2. working directory
+COPY requirements.txt .                   # 3. copy dependency file first (layer caching)
+RUN pip install --no-cache-dir -r requirements.txt   # 4. install dependencies
+COPY . .                                  # 5. copy source code
+RUN python manage.py collectstatic --noinput        #    gather static files
+ENV PORT=3000 DATA_DIR=/app/data DJANGO_DEBUG=False # 6. app port, data folder, production mode
+RUN mkdir -p /app/data
+VOLUME [&quot;/app/data&quot;]                      #    data folder is a volume
+EXPOSE 3000                               # 7. container port
+CMD [&quot;sh&quot;, &quot;-c&quot;, &quot;python manage.py migrate --noinput &amp;&amp; exec gunicorn todo_project.wsgi:application --bind 0.0.0.0:${PORT} --workers 2 --access-logfile -&quot;]
+                                          # 8. start: create tables, then run Gunicorn on 0.0.0.0
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Line</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Appropriate base image</td>
+<td><code>FROM python:3.13-slim</code></td>
+</tr>
+<tr>
+<td>Working directory</td>
+<td><code>WORKDIR /app</code></td>
+</tr>
+<tr>
+<td>Copy dependency files</td>
+<td><code>COPY requirements.txt .</code></td>
+</tr>
+<tr>
+<td>Install dependencies</td>
+<td><code>RUN pip install ...</code></td>
+</tr>
+<tr>
+<td>Copy source code</td>
+<td><code>COPY . .</code></td>
+</tr>
+<tr>
+<td>Set the application port</td>
+<td><code>ENV PORT=3000</code></td>
+</tr>
+<tr>
+<td>Expose the container port</td>
+<td><code>EXPOSE 3000</code></td>
+</tr>
+<tr>
+<td>Start command</td>
+<td><code>CMD [...]</code></td>
+</tr>
+<tr>
+<td>Listen on <code>0.0.0.0</code></td>
+<td><code>gunicorn --bind 0.0.0.0:${PORT}</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>requirements.txt</code> is copied and installed <strong>before</strong> the source code. Docker caches each step, so changing a template or view rebuilds only the last steps instead of downloading the packages again.</p>
+<p><code>migrate</code> runs every time the container starts. On the first start it creates the tables in <code>docker-data/db.sqlite3</code>; on later starts it prints <code>No migrations to apply.</code> and leaves the data alone.</p>
+<h2 id="dockerignore">.dockerignore</h2>
+<p><code>docker-data/</code>, <code>.venv/</code>, <code>__pycache__/</code>, <code>*.sqlite3</code>, <code>.env</code>, <code>.git/</code>, the screenshots and the README are kept out of the image. The database is <strong>never baked into the image</strong>. It comes only from the mounted volume.</p>
+<hr />
+<h2 id="local-setup-without-docker">Local Setup (without Docker)</h2>
+<pre><code class="language-powershell">cd &quot;lab/Final-Exam-Docker-ToDo&quot;
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1          # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+$env:DJANGO_DEBUG = &quot;True&quot;            # macOS/Linux: export DJANGO_DEBUG=True
+python manage.py migrate
+python manage.py runserver            # http://127.0.0.1:8000
+python manage.py test todo            # 19 tests
+</code></pre>
+<p>Locally the database is also created in <code>docker-data/db.sqlite3</code>.</p>
+<h2 id="build-the-docker-image">Build the Docker Image</h2>
+<p>Start <strong>Docker Desktop</strong> first, then from this folder:</p>
+<pre><code class="language-powershell">docker build -t todo-app:v1 .
+</code></pre>
+<p>Check the image:</p>
+<pre><code class="language-powershell">docker images todo-app
+</code></pre>
+<h2 id="run-the-container-with-persistent-storage">Run the Container (with persistent storage)</h2>
+<p><strong>Windows PowerShell:</strong></p>
+<pre><code class="language-powershell">docker run -d `
+  --name todo-app `
+  -p 8080:3000 `
+  -v &quot;${PWD}/docker-data:/app/data&quot; `
+  todo-app:v1
+</code></pre>
+<p><strong>macOS / Linux / Git Bash:</strong></p>
+<pre><code class="language-bash">docker run -d \
+  --name todo-app \
+  -p 8080:3000 \
+  -v &quot;$(pwd)/docker-data:/app/data&quot; \
+  todo-app:v1
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-d</code></td>
+<td>Run in the background (detached)</td>
+</tr>
+<tr>
+<td><code>--name todo-app</code></td>
+<td>Give the container a fixed name</td>
+</tr>
+<tr>
+<td><code>-p 8080:3000</code></td>
+<td><strong>Port mapping</strong>: host port 8080 → container port 3000</td>
+</tr>
+<tr>
+<td><code>-v "${PWD}/docker-data:/app/data"</code></td>
+<td><strong>Volume mapping</strong>: host folder → container folder</td>
+</tr>
+<tr>
+<td><code>todo-app:v1</code></td>
+<td>The image to run</td>
+</tr>
+</tbody>
+</table>
+<h2 id="application-url">Application URL</h2>
+<p><strong><a href="http://localhost:8080">http://localhost:8080</a></strong></p>
+<p>Optional: create an admin user for <code>/admin/</code>:</p>
+<pre><code class="language-powershell">docker exec -it todo-app python manage.py createsuperuser
+</code></pre>
+<h2 id="volume-mapping-explained">Volume Mapping Explained</h2>
+<pre><code>   HOST (my laptop)                                   CONTAINER
+   lab/Final-Exam-Docker-ToDo/docker-data/   &lt;==&gt;   /app/data/
+        db.sqlite3                                    db.sqlite3   &lt;- Django writes here
+</code></pre>
+<ul>
+<li>Inside the container, Django saves the database at <code>/app/data/db.sqlite3</code>, because the Dockerfile sets <code>DATA_DIR=/app/data</code>.</li>
+<li><code>-v "${PWD}/docker-data:/app/data"</code> makes <code>/app/data</code> <strong>the same folder</strong> as <code>docker-data/</code> on the laptop. A file written in one place appears in the other.</li>
+<li>A container's own filesystem is deleted with <code>docker rm</code>. The <code>docker-data/</code> folder is on the host, so it is <strong>not</strong> deleted. A new container mounting the same folder sees the same database.</li>
+<li>The path <code>/app/data</code> in the <code>-v</code> option must match <code>DATA_DIR</code>, otherwise Django would write the database to a place that is not mounted, and it would be lost.</li>
+</ul>
+<h2 id="data-persistence-test">Data Persistence Test</h2>
+<ol>
+<li>Run the container (command above) and open <a href="http://localhost:8080">http://localhost:8080</a>.</li>
+<li>Add a few tasks, edit one, mark one complete and delete one.</li>
+<li>Check that the data is in the host folder:
+   <code>powershell
+   Get-ChildItem docker-data
+   docker exec todo-app ls -l /app/data</code></li>
+<li>Stop and remove the container:
+   <code>powershell
+   docker stop todo-app
+   docker rm todo-app
+   docker ps -a --filter name=todo-app      # nothing listed</code></li>
+<li>Create a <strong>new</strong> container with the same volume:
+   <code>powershell
+   docker run -d --name todo-app -p 8080:3000 -v "${PWD}/docker-data:/app/data" todo-app:v1</code></li>
+<li>Open <a href="http://localhost:8080">http://localhost:8080</a>. The same tasks, with the same edited title and completed state, are still there. <code>docker logs todo-app</code> shows <code>No migrations to apply.</code>, because the database already existed.</li>
+</ol>
+<h2 id="useful-docker-commands">Useful Docker Commands</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>docker build -t todo-app:v1 .</code></td>
+<td>Build the image from the Dockerfile</td>
+</tr>
+<tr>
+<td><code>docker images</code></td>
+<td>List images</td>
+</tr>
+<tr>
+<td><code>docker run -d --name todo-app -p 8080:3000 -v "${PWD}/docker-data:/app/data" todo-app:v1</code></td>
+<td>Create and start a container</td>
+</tr>
+<tr>
+<td><code>docker ps</code></td>
+<td>List running containers</td>
+</tr>
+<tr>
+<td><code>docker ps -a</code></td>
+<td>List all containers, including stopped ones</td>
+</tr>
+<tr>
+<td><code>docker logs todo-app</code></td>
+<td>Show the container's output (migrations, Gunicorn, requests)</td>
+</tr>
+<tr>
+<td><code>docker logs -f todo-app</code></td>
+<td>Follow the logs live</td>
+</tr>
+<tr>
+<td><code>docker exec todo-app ls -l /app/data</code></td>
+<td>Run a command inside the running container</td>
+</tr>
+<tr>
+<td><code>docker exec -it todo-app sh</code></td>
+<td>Open a shell inside the container</td>
+</tr>
+<tr>
+<td><code>docker exec -it todo-app python manage.py createsuperuser</code></td>
+<td>Create an admin user</td>
+</tr>
+<tr>
+<td><code>docker stop todo-app</code></td>
+<td>Stop the container</td>
+</tr>
+<tr>
+<td><code>docker start todo-app</code></td>
+<td>Start a stopped container again</td>
+</tr>
+<tr>
+<td><code>docker rm todo-app</code></td>
+<td>Remove the container (data in <code>docker-data/</code> stays)</td>
+</tr>
+<tr>
+<td><code>docker rmi todo-app:v1</code></td>
+<td>Remove the image</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="submission-evidence">Submission Evidence</h2>
+<p>All screenshots were taken by me on my laptop (Windows 11, VS Code terminal with PowerShell, Docker Desktop, Brave browser) on 1 December 2026. They are in <a href="https://github.com/UdayBansal0109/BackendDevelopment/tree/main/lab/Final-Exam-Docker-ToDo/screenshot"><code>screenshot/</code></a>.</p>
+<h3 id="evidence-checklist">Evidence checklist</h3>
+<table>
+<thead>
+<tr>
+<th>Required evidence</th>
+<th>Screenshots</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Successful Docker image build</td>
+<td><a href="#1-successful-docker-image-build">01</a>, <a href="#1-successful-docker-image-build">02</a></td>
+</tr>
+<tr>
+<td>2. Running container (<code>docker ps</code>)</td>
+<td><a href="#2-running-container">03, 04, 05</a></td>
+</tr>
+<tr>
+<td>3. Application running in the browser</td>
+<td><a href="#3-application-running-in-the-browser">06 – 11</a></td>
+</tr>
+<tr>
+<td>4. Data stored in <code>docker-data/</code></td>
+<td><a href="#4-data-stored-in-docker-data">12, 13, 14</a></td>
+</tr>
+<tr>
+<td>5. Container stopped and removed</td>
+<td><a href="#5-container-stopped-and-removed">16</a></td>
+</tr>
+<tr>
+<td>6. New container created</td>
+<td><a href="#6-new-container-created">19</a></td>
+</tr>
+<tr>
+<td>7. Data available after recreating the container</td>
+<td><a href="#7-data-available-after-recreating-the-container">20, 21, 22</a></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Required command</th>
+<th>Screenshot</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>docker build</code></td>
+<td>01</td>
+</tr>
+<tr>
+<td><code>docker run</code></td>
+<td>03, 19</td>
+</tr>
+<tr>
+<td><code>docker ps</code></td>
+<td>04, 19</td>
+</tr>
+<tr>
+<td><code>docker logs</code></td>
+<td>05, 20</td>
+</tr>
+<tr>
+<td><code>docker stop</code></td>
+<td>16</td>
+</tr>
+<tr>
+<td><code>docker rm</code></td>
+<td>16</td>
+</tr>
+<tr>
+<td><code>docker exec</code></td>
+<td>13, 14, 21</td>
+</tr>
+</tbody>
+</table>
+<h3 id="0-docker-is-installed-and-running">0. Docker is installed and running</h3>
+<p><code>docker version</code> shows both the Docker client and the Docker Desktop server (engine).</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/00-docker-version.png" target="_blank" rel="noopener"><img loading="lazy" alt="docker version" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/00-docker-version.png" /></a></p>
+<h3 id="1-successful-docker-image-build">1. Successful Docker image build</h3>
+<p><code>docker build --no-cache -t todo-app:v1 .</code> runs all 7 Dockerfile steps: base image, <code>WORKDIR</code>, copy <code>requirements.txt</code>, <code>pip install</code>, copy source, <code>collectstatic</code>, create <code>/app/data</code>. It finishes with <code>naming to docker.io/library/todo-app:v1</code>.</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/01-docker-build.png" target="_blank" rel="noopener"><img loading="lazy" alt="docker build" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/01-docker-build.png" /></a></p>
+<p><code>docker images todo-app</code> shows the image <code>todo-app:v1</code>.</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/02-docker-images.png" target="_blank" rel="noopener"><img loading="lazy" alt="docker images" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/02-docker-images.png" /></a></p>
+<h3 id="2-running-container">2. Running container</h3>
+<p><code>docker run -d --name todo-app -p 8080:3000 -v "${PWD}/docker-data:/app/data" todo-app:v1</code> creates and starts the container and prints its ID.</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/03-docker-run.png" target="_blank" rel="noopener"><img loading="lazy" alt="docker run" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/03-docker-run.png" /></a></p>
+<p><code>docker ps</code> shows the container <strong>Up</strong>, with the port mapping <code>0.0.0.0:8080-&gt;3000/tcp</code>. The container ID is <code>6ba6e2d093a1</code>.</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/04-docker-ps.png" target="_blank" rel="noopener"><img loading="lazy" alt="docker ps" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/04-docker-ps.png" /></a></p>
+<p><code>docker logs todo-app</code> on the first start: <code>migrate</code> creates the tables in the new database (<code>Applying todo.0001_initial... OK</code>), then Gunicorn is <code>Listening at: http://0.0.0.0:3000</code>.</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/05-docker-logs-first-start.png" target="_blank" rel="noopener"><img loading="lazy" alt="docker logs - first start" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/05-docker-logs-first-start.png" /></a></p>
+<h3 id="3-application-running-in-the-browser">3. Application running in the browser</h3>
+<p>The app at <a href="http://localhost:8080">http://localhost:8080</a> with an empty database.</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/06-app-empty.png" target="_blank" rel="noopener"><img loading="lazy" alt="App - empty" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/06-app-empty.png" /></a></p>
+<p><strong>Create:</strong> adding a task with the "Add a Task" form.</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/07-app-add-task.png" target="_blank" rel="noopener"><img loading="lazy" alt="App - add task" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/07-app-add-task.png" /></a></p>
+<p><strong>View:</strong> four tasks created, newest first.</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/08-app-task-list.png" target="_blank" rel="noopener"><img loading="lazy" alt="App - task list" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/08-app-task-list.png" /></a></p>
+<p><strong>Update:</strong> editing the title of "Write Docker file for To-Do app" to "Write Docker file for <strong>Django</strong> To-Do app".</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/09-app-edit-task.png" target="_blank" rel="noopener"><img loading="lazy" alt="App - edit task" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/09-app-edit-task.png" /></a></p>
+<p><strong>Complete:</strong> the edited task marked complete (crossed out, button now says "Mark Incomplete").</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/10-app-task-completed.png" target="_blank" rel="noopener"><img loading="lazy" alt="App - task completed" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/10-app-task-completed.png" /></a></p>
+<p><strong>Delete:</strong> the confirmation box when deleting "Temporary task to delete", and the list after deleting it (3 tasks left).</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/11a-app-delete-confirm.png" target="_blank" rel="noopener"><img loading="lazy" alt="App - delete confirmation" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/11a-app-delete-confirm.png" /></a></p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/11-app-after-delete.png" target="_blank" rel="noopener"><img loading="lazy" alt="App - after delete" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/11-app-after-delete.png" /></a></p>
+<h3 id="4-data-stored-in-docker-data">4. Data stored in <code>docker-data/</code></h3>
+<p><code>Get-ChildItem docker-data</code> on the host shows <code>db.sqlite3</code>, the database the container writes to.</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/12-docker-data-folder.png" target="_blank" rel="noopener"><img loading="lazy" alt="docker-data folder" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/12-docker-data-folder.png" /></a></p>
+<p><code>docker exec todo-app ls -la /app/data</code> shows the same file inside the container. <code>/app/data</code> and <code>docker-data/</code> are the same folder.</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/13-docker-exec-data-folder.png" target="_blank" rel="noopener"><img loading="lazy" alt="docker exec - /app/data" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/13-docker-exec-data-folder.png" /></a></p>
+<p><code>docker exec</code> with a Django shell command lists the tasks stored in the database.</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/14-docker-exec-tasks-before.png" target="_blank" rel="noopener"><img loading="lazy" alt="docker exec - tasks before" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/14-docker-exec-tasks-before.png" /></a></p>
+<h3 id="5-container-stopped-and-removed">5. Container stopped and removed</h3>
+<p><code>docker stop todo-app</code>, <code>docker rm todo-app</code>, then <code>docker ps -a --filter name=todo-app</code> lists no container.</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/16-container-stopped-removed.png" target="_blank" rel="noopener"><img loading="lazy" alt="Container stopped and removed" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/16-container-stopped-removed.png" /></a></p>
+<h3 id="6-new-container-created">6. New container created</h3>
+<p>The same <code>docker run</code> command with the same volume creates a <strong>new</strong> container. <code>docker ps</code> shows the new container ID <code>75ae9cd08f7f</code>, different from the first one (<code>6ba6e2d093a1</code>).</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/19-new-container-created.png" target="_blank" rel="noopener"><img loading="lazy" alt="New container created" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/19-new-container-created.png" /></a></p>
+<h3 id="7-data-available-after-recreating-the-container">7. Data available after recreating the container</h3>
+<p><code>docker logs todo-app</code> shows <code>No migrations to apply.</code>: the new container found the existing database in <code>docker-data/</code>.</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/20-docker-logs-after-recreate.png" target="_blank" rel="noopener"><img loading="lazy" alt="docker logs - after recreate" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/20-docker-logs-after-recreate.png" /></a></p>
+<p><code>docker exec</code> lists the same 3 tasks as before: <code>2 True Write Docker file for Django To-Do app</code>, <code>3 False Map docker-data folder as volume</code>, <code>4 False Test data persistence</code>.</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/21-docker-exec-tasks-after.png" target="_blank" rel="noopener"><img loading="lazy" alt="docker exec - tasks after" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/21-docker-exec-tasks-after.png" /></a></p>
+<p>The browser shows the same 3 tasks, with the edited title and the completed task still crossed out.</p>
+<p><a class="shot" href="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/22-app-data-after-recreate.png" target="_blank" rel="noopener"><img loading="lazy" alt="App - data after recreate" src="https://raw.githubusercontent.com/UdayBansal0109/BackendDevelopment/main/lab/Final-Exam-Docker-ToDo/screenshot/22-app-data-after-recreate.png" /></a></p>
+<p><strong>Result:</strong> the data survived <code>docker stop</code>, <code>docker rm</code> and a new <code>docker run</code>, because the database is stored in the mounted <code>docker-data/</code> folder on the host, not inside the container.</p>
+  </main>
+
+  <nav class="bottom-nav">
+    <a href="../../index.html">Back to Home</a>
+    <a href="../../index.html#labs">Back to Lab Experiments</a>
+    <a href="https://udaybansal0109.github.io/BackendDevelopment/lab/MyNotes/Report.html">&larr; Previous: MyNotes – Mid-Semester Lab Exam (Set A)</a>
+    <a href="https://github.com/UdayBansal0109/BackendDevelopment/tree/main/lab/Final-Exam-Docker-ToDo">View Source on GitHub</a>
+  </nav>
+
+  <footer class="report-footer">
+    &copy; 2025 Uday Bansal &middot; CSFS3008P &middot; UPES, Dehradun
+  </footer>
+
+</body>
+</html>
